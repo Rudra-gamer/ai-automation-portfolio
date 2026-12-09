@@ -1,0 +1,251 @@
+{
+  "name": "01 - AI Customer Support Triage Bot",
+  "nodes": [
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "models/gemini-3-flash-preview"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are a senior customer support triage AI. Analyze the incoming customer message and return ONLY a valid JSON object with these exact keys:\n- \"intent\": one of [\"billing_refund\", \"order_tracking\", \"technical_issue\", \"general_inquiry\"]\n- \"urgency\": one of [\"high\", \"medium\", \"low\"] (Mark \"high\" if money was double-charged, angry tone, or urgent deadline)\n- \"summary\": a 1-sentence summary for the support agent\n- \"draft_reply\": a polite, empathetic reply addressed to {{ $json.body.customer_name }}\n\nCustomer Channel: {{ $json.body.channel }}\nCustomer Message: {{ $json.body.message }}\n\n"
+            }
+          ]
+        },
+        "jsonOutput": true,
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "843a24c5-d962-4657-9831-fc1907c75d1c",
+      "name": "Message a model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "2ZF0VxYaM8jTziLR",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const rawText = $input.first().json.content.parts[0].text;\nconst parsed = JSON.parse(rawText);\nreturn [{ json: parsed }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        0
+      ],
+      "id": "00107838-93d1-49aa-bc64-27e5f1bad24f",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "fc22ae06-c1e6-4f40-8b78-ad893dd6f6a9",
+              "leftValue": "={{ $json.urgency }}",
+              "rightValue": "high",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1024,
+        0
+      ],
+      "id": "2ac34abd-c80c-4b1a-8973-71e81a81fd21",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0da39f91-a8c2-4593-a2d6-f88ce3372fde",
+              "name": "queue_status",
+              "value": "READY_FOR_AGENT_REVIEW",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1248,
+        96
+      ],
+      "id": "fdb8e8f1-d408-4835-8874-ea2448ad770a",
+      "name": "Standard Reply Queue"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "support-triage",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "f5aa7f95-4f2f-4860-b1f7-54fc8b10693c",
+      "name": "Webhook",
+      "webhookId": "8cdeff64-718e-44e3-a53b-7e2b0b6c1e3b"
+    },
+    {
+      "parameters": {
+        "chatId": "Gamer94",
+        "text": "=🚨 URGENT SUPPORT ESCALATION 🚨\n\nIntent: {{ $('Code in JavaScript').item.json.intent }}\nSummary: {{ $('Code in JavaScript').item.json.summary }}\n\nSuggested Draft Reply:\n{{ $('Code in JavaScript').item.json.draft_reply }}\n",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1248,
+        -96
+      ],
+      "id": "60bf9751-eb6f-47f5-af13-e37d7bf9b166",
+      "name": "Send a text message",
+      "webhookId": "7849ed9e-8608-4cc8-927e-62f3824ed533",
+      "credentials": {
+        "telegramApi": {
+          "id": "gL0wvy5jW45Gi4eA",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1472,
+        -96
+      ],
+      "id": "7f2d4347-40bb-4466-9294-ca9e642d73a4",
+      "name": "Respond to Webhook"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Standard Reply Queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a text message": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Standard Reply Queue": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "cab35b34-6350-48f3-8ed9-305c521483a4",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "7b8734514fcd2df4a6d77d74f658d2d59c8be4b136047d1e26e80bf44af8a629"
+  },
+  "nodeGroups": [],
+  "id": "K37qH5wcCH5dMh94",
+  "tags": []
+}
